@@ -1,0 +1,745 @@
+<!DOCTYPE html> 
+<html lang="en"> 
+<head> 
+    <meta charset="UTF-8"> 
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
+    <title>Fermi Quantum Gas Simulation</title> 
+    <style> 
+        body { 
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            background-color: #0f172a; 
+            color: #f8fafc; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            min-height: 100vh; 
+            margin: 0; 
+            padding: 20px; 
+        } 
+        .container { 
+            background-color: #1e293b; 
+            padding: 24px; 
+            border-radius: 12px; 
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3); 
+            max-width: 1200px; 
+            width: 100%; 
+        } 
+        h1 { 
+            margin-top: 0; 
+            font-size: 1.6rem; 
+            text-align: center; 
+            color: #38bdf8; 
+            letter-spacing: 0.5px; 
+        } 
+        .layout { 
+            display: grid; 
+            grid-template-columns: 1fr; 
+            gap: 20px; 
+        } 
+        @media (min-width: 900px) { 
+            .layout { 
+                grid-template-columns: 1.6fr 1.4fr; 
+            } 
+        } 
+        .main-display { 
+            display: flex; 
+            flex-direction: column; 
+            gap: 20px; 
+        } 
+        .sim-box { 
+            background: #0f172a; 
+            padding: 15px; 
+            border-radius: 8px; 
+            display: flex; 
+            justify-content: center; 
+        } 
+        canvas { 
+            background-color: #020617; 
+            border: 2px solid #334155; 
+            border-radius: 6px; 
+        } 
+        .panel { 
+            background-color: #0f172a; 
+            padding: 15px; 
+            border-radius: 8px; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 12px; 
+        } 
+        .control-group { 
+            display: flex; 
+            flex-direction: column; 
+            gap: 6px; 
+        } 
+        .slider-label { 
+            display: flex; 
+            justify-content: space-between; 
+            font-size: 0.9rem; 
+            color: #94a3b8; 
+        } 
+        input[type="range"] { 
+            width: 100%; 
+            accent-color: #38bdf8; 
+        } 
+        input.trap-slider { 
+            accent-color: #f59e0b; 
+        } 
+        .math-box { 
+            background-color: #1e293b; 
+            padding: 10px; 
+            border-radius: 6px; 
+            font-family: monospace; 
+            font-size: 0.85rem; 
+            border-left: 4px solid #38bdf8; 
+        } 
+        .math-title { 
+            color: #38bdf8; 
+            font-weight: bold; 
+            margin-bottom: 5px; 
+         } 
+         .data-row { 
+             display: flex; 
+             justify-content: space-between; 
+             margin: 3px 0; 
+         } 
+         .stats-scroll { 
+             max-height: 200px; 
+             overflow-y: auto; 
+             padding-right: 4px; 
+         } 
+         .stats-scroll::-webkit-scrollbar { 
+             width: 4px; 
+         } 
+         .stats-scroll::-webkit-scrollbar-thumb { 
+             background: #334155; 
+             border-radius: 2px; 
+         } 
+         .info-text { 
+             font-size: 0.8rem; 
+             color: #64748b; 
+             margin-top: 4px; 
+         } 
+         .explanation-box { 
+             background-color: #0f172a; 
+             border: 1px solid #1e293b; 
+             border-top: 3px solid #a855f7; 
+             padding: 12px 15px; 
+             border-radius: 8px; 
+             font-size: 0.85rem; 
+             line-height: 1.4; 
+         } 
+         .explanation-box h2 { 
+             margin-top: 0; 
+             margin-bottom: 6px; 
+             font-size: 1rem; 
+             color: #a855f7; 
+         } 
+         .explanation-box p { 
+             margin: 0; 
+             color: #cbd5e1; 
+         } 
+     </style> 
+ </head> 
+ <body> 
+
+ <div class="container"> 
+     <h1>Fermi Quantum Gas Simulation</h1> 
+      
+     <div class="layout"> 
+         <div class="main-display"> 
+             <div class="sim-box"> 
+                 <canvas id="simCanvas" width="640" height="320"></canvas> 
+             </div> 
+              
+             <div class="sim-box"> 
+                 <canvas id="graphCanvas" width="640" height="130"></canvas> 
+             </div> 
+
+             <div class="explanation-box"> 
+                 <h2>Thermodynamic Stability</h2> 
+                 <p>I have implemented <strong>Temporal Smoothing</strong> to the energy readouts. This filters out high-frequency noise from individual particle collisions, showing the stable macroscopic energy of the gas state while remaining responsive to parameter changes.</p> 
+             </div> 
+         </div> 
+
+         <div class="panel"> 
+             <div class="control-group"> 
+                 <div class="slider-label"> 
+                     <span>Number of Particles (N)</span> 
+                     <span id="txtParticles" style="color: #38bdf8; font-weight: bold;">8</span> 
+                 </div> 
+                 <input id="sldParticles" type="range" min="1" max="40" step="1" value="8"> 
+             </div> 
+
+             <div class="control-group"> 
+                 <div class="slider-label"> 
+                     <span>System Temperature (T)</span> 
+                     <span id="txtTemp" style="color: #38bdf8; font-weight: bold;">0 K</span> 
+                 </div> 
+                 <input id="sldTemp" type="range" min="0" max="15" step="0.1" value="0"> 
+             </div> 
+
+             <div class="control-group"> 
+                 <div class="slider-label"> 
+                     <span>Coulomb Interaction Strength</span> 
+                     <span id="txtInteract" style="color: #a855f7; font-weight: bold;">Off</span> 
+                 </div> 
+                 <input id="sldInteract" type="range" min="0" max="10" step="0.5" value="0"> 
+             </div> 
+
+             <div class="control-group"> 
+                 <div class="slider-label"> 
+                     <span>X-Trap Potential Strength</span> 
+                     <span id="txtXTrap" style="color: #f59e0b; font-weight: bold;">0.00</span> 
+                 </div> 
+                 <input id="sldXTrap" class="trap-slider" type="range" min="0" max="2" step="0.05" value="0"> 
+             </div> 
+
+             <div class="control-group"> 
+                 <div class="slider-label"> 
+                     <span>Y-Trap Potential Strength</span> 
+                     <span id="txtYTrap" style="color: #f59e0b; font-weight: bold;">0.00</span> 
+                 </div> 
+                 <input id="sldYTrap" class="trap-slider" type="range" min="0" max="2" step="0.05" value="0"> 
+             </div> 
+
+             <div class="math-box"> 
+                 <div class="math-title">Live Thermodynamics (Smoothed)</div> 
+                 <div class="data-row"><span>Kinetic + Potential Energy:</span><span id="valEnergy" style="color:#f43f5e">0.0</span></div> 
+                 <div class="data-row"><span>Total Internal Pressure:</span><span id="valPressure" style="color:#38bdf8">0.0</span></div> 
+             </div> 
+
+             <div class="math-box"> 
+                 <div class="math-title">Theoretical Occupancy vs Live</div> 
+                 <div id="muDisplay" style="color: #fbbf24; margin-bottom: 6px; font-size: 0.8rem;">Chemical Potential (μ): 0.0</div> 
+                 <div id="statsContainer" class="stats-scroll"></div> 
+                 <div class="info-text">Max per block = 2.00 e⁻ (Pauli Limit)</div> 
+             </div> 
+         </div> 
+     </div> 
+ </div> 
+
+ <script> 
+ const canvas = document.getElementById('simCanvas'); 
+ const ctx = canvas.getContext('2d'); 
+ const graphCanvas = document.getElementById('graphCanvas'); 
+ const graphCtx = graphCanvas.getContext('2d'); 
+
+ const boxX = 15; 
+ const boxY = 40; 
+ const boxWidth = 260; 
+ const boxHeight = 260; 
+ const centerX = boxX + boxWidth / 2; 
+ const centerY = boxY + boxHeight / 2; 
+
+ const gridX = 345; 
+ const gridY = 40; 
+ const gridWidth = 270; 
+ const gridHeight = 270; 
+ const gridScale = 45;  
+
+ const baseSpeed = 0.30; 
+ const radius = 5; 
+
+ let states = []; 
+ let stateIdCounter = 1; 
+ for (let x = 1; x <= 6; x++) { 
+     for (let y = 1; y <= 6; y++) { 
+         states.push({ 
+             id: stateIdCounter++, 
+             nx: x, 
+             ny: y, 
+             baseE: (x * x + y * y), 
+             E: (x * x + y * y) 
+         }); 
+     } 
+ } 
+ states.sort((a, b) => a.E - b.E); 
+
+ const MAX_ENERGY = 120;  
+
+ let temperature = 0; 
+ let targetParticleCount = 8; 
+ let interactionStrength = 0; 
+ let xTrapStrength = 0; 
+ let yTrapStrength = 0; 
+ let mu = 5.0;  
+
+ // Smoothing Variables
+ let smoothedEnergy = 0;
+ let smoothedPressure = 0;
+ const alpha = 0.08; // Smoothing factor (lower = smoother but slower response)
+
+ let particles = []; 
+ const historyWindow = 120; 
+ const occupationHistory = {}; 
+ states.forEach(s => { occupationHistory[s.id] = []; }); 
+
+ const graphHistoryMax = 150; 
+ let energyTimeline = []; 
+ let pressureTimeline = []; 
+
+ function getRandomVelocity(energy) { 
+     const quantumSpeed = baseSpeed * Math.sqrt(Math.max(0.1, energy)); 
+     const thermalFactor = 1.0 + (temperature / 15) * 0.8; 
+     const finalSpeed = quantumSpeed * thermalFactor; 
+      
+     const angle = Math.random() * Math.PI * 2; 
+     return { x: finalSpeed * Math.cos(angle), y: finalSpeed * Math.sin(angle) }; 
+ } 
+
+ function syncParticleCount() { 
+     particles = []; 
+     let particleId = 1; 
+      
+     let distribution = []; 
+     states.forEach(s => { 
+         let prob = calcTheoreticalProbability(s.E); 
+         distribution.push({ state: s, weight: prob }); 
+     }); 
+
+     distribution.sort((a, b) => b.weight - a.weight); 
+
+     for (let slot of distribution) { 
+         if (particles.length >= targetParticleCount) break; 
+          
+         let velUp = getRandomVelocity(slot.state.E); 
+         particles.push({ 
+             id: particleId++, spin: 'up', color: '#f43f5e', stateId: slot.state.id, 
+             x: boxX + radius + Math.random() * (boxWidth - 2 * radius), 
+             y: boxY + radius + Math.random() * (boxHeight - 2 * radius), 
+             vx: velUp.x, vy: velUp.y 
+         }); 
+
+         if (particles.length >= targetParticleCount) break; 
+
+         let velDown = getRandomVelocity(slot.state.E); 
+         particles.push({ 
+             id: particleId++, spin: 'down', color: '#10b981', stateId: slot.state.id, 
+             x: boxX + radius + Math.random() * (boxWidth - 2 * radius), 
+             y: boxY + radius + Math.random() * (boxHeight - 2 * radius), 
+             vx: velDown.x, vy: velDown.y 
+         }); 
+     } 
+      
+     states.forEach(s => { occupationHistory[s.id] = []; }); 
+ } 
+
+ function updateEnergyLevels() { 
+     states.forEach(s => { 
+         let dx = s.nx - 3.5; 
+         let dy = s.ny - 3.5; 
+         let trapShift = (dx * dx * xTrapStrength * 4.0) + (dy * dy * yTrapStrength * 4.0); 
+         s.E = Math.max(1, s.baseE + trapShift); 
+     }); 
+     states.sort((a, b) => a.E - b.E); 
+     recalculateChemicalPotential(); 
+ } 
+
+ function recalculateChemicalPotential() { 
+     if (temperature === 0) { 
+         const dynamicStateIndex = Math.floor((targetParticleCount - 1) / 2); 
+         const currentFilledState = states[dynamicStateIndex]; 
+         const nextState = states[dynamicStateIndex + 1]; 
+          
+         const eCurrent = currentFilledState ? currentFilledState.E : 0; 
+         const eNext = nextState ? nextState.E : eCurrent + 2; 
+         mu = (eCurrent + eNext) / 2; 
+         return; 
+     } 
+
+     let low = -150; 
+     let high = MAX_ENERGY + 150; 
+     for (let i = 0; i < 40; i++) { 
+         let mid = (low + high) / 2; 
+         let expectedCount = 0; 
+         states.forEach(s => { 
+             expectedCount += 2 * (1 / (Math.exp((s.E - mid) / temperature) + 1)); 
+         }); 
+          
+         if (expectedCount > targetParticleCount) { 
+             high = mid; 
+         } else { 
+             low = mid; 
+         } 
+     } 
+     mu = (low + high) / 2; 
+ } 
+
+ function calcTheoreticalProbability(energyValue) { 
+     if (temperature === 0) { 
+         return energyValue < mu ? 1.0 : 0.0; 
+     } 
+     return 1 / (Math.exp((energyValue - mu) / temperature) + 1); 
+ } 
+
+ function processThermalTransitions() { 
+     if (temperature === 0 || particles.length === 0) return; 
+
+     if (Math.random() < 0.07) {  
+         const p = particles[Math.floor(Math.random() * particles.length)]; 
+         const targetState = states[Math.floor(Math.random() * states.length)]; 
+
+         if (targetState.id !== p.stateId) { 
+             const isBlocked = particles.some(other =>  
+                 other.id !== p.id &&  
+                 other.stateId === targetState.id &&  
+                 other.spin === p.spin 
+             ); 
+
+             if (!isBlocked) { 
+                 const currentStateObj = states.find(s => s.id === p.stateId); 
+                 const pTarget = calcTheoreticalProbability(targetState.E); 
+                 if (pTarget > Math.random()) { 
+                     p.stateId = targetState.id; 
+                     const newVel = getRandomVelocity(targetState.E); 
+                     p.vx = newVel.x; 
+                     p.vy = newVel.y; 
+                 } 
+             } 
+         } 
+     } 
+ } 
+
+ function update() { 
+     processThermalTransitions(); 
+
+     let baseQuantumEnergy = 0; 
+     let potentialEnergyContribution = 0; 
+
+     states.forEach(s => { 
+         const count = particles.filter(p => p.stateId === s.id).length; 
+         baseQuantumEnergy += count * s.E; 
+          
+         if (!occupationHistory[s.id]) occupationHistory[s.id] = []; 
+         occupationHistory[s.id].push(count); 
+         if (occupationHistory[s.id].length > historyWindow) { 
+             occupationHistory[s.id].shift(); 
+         } 
+     }); 
+
+     if (interactionStrength > 0) { 
+         for (let i = 0; i < particles.length; i++) { 
+             for (let j = i + 1; j < particles.length; j++) { 
+                 const p1 = particles[i]; 
+                 const p2 = particles[j]; 
+                 const dx = p2.x - p1.x; 
+                 const dy = p2.y - p1.y; 
+                 const dist = Math.sqrt(dx * dx + dy * dy) || 0.1; 
+                 const interactionRadius = radius * 4.0; 
+
+                 if (dist < interactionRadius) { 
+                     const forceFactor = (interactionRadius - dist) / interactionRadius; 
+                     const forceMagnitude = forceFactor * interactionStrength * 0.05; 
+                     const fx = (dx / dist) * forceMagnitude; 
+                     const fy = (dy / dist) * forceMagnitude; 
+
+                     p1.vx -= fx; 
+                     p1.vy -= fy; 
+                     p2.vx += fx; 
+                     p2.vy += fy; 
+                     potentialEnergyContribution += forceFactor * interactionStrength * 2.5; 
+                 } 
+             } 
+         } 
+     } 
+
+     particles.forEach(p => { 
+         const distFromCenterX = p.x - centerX; 
+         const distFromCenterY = p.y - centerY; 
+         p.vx -= distFromCenterX * xTrapStrength * 0.001; 
+         p.vy -= distFromCenterY * yTrapStrength * 0.001; 
+         potentialEnergyContribution += (distFromCenterX * distFromCenterX * xTrapStrength + distFromCenterY * distFromCenterY * yTrapStrength) * 0.002; 
+     }); 
+
+     const currentTotalEnergy = baseQuantumEnergy + potentialEnergyContribution; 
+     let currentPressure = Math.max(0, currentTotalEnergy * 0.15);  
+
+     // APPLY EXPONENTIAL MOVING AVERAGE (EMA) SMOOTHING
+     if (smoothedEnergy === 0) smoothedEnergy = currentTotalEnergy;
+     if (smoothedPressure === 0) smoothedPressure = currentPressure;
+
+     smoothedEnergy = smoothedEnergy + alpha * (currentTotalEnergy - smoothedEnergy);
+     smoothedPressure = smoothedPressure + alpha * (currentPressure - smoothedPressure);
+
+     document.getElementById('valEnergy').innerText = smoothedEnergy.toFixed(1) + " eV"; 
+     document.getElementById('valPressure').innerText = smoothedPressure.toFixed(2) + " nN"; 
+
+     energyTimeline.push(smoothedEnergy); 
+     pressureTimeline.push(smoothedPressure); 
+     if (energyTimeline.length > graphHistoryMax) { 
+         energyTimeline.shift(); 
+         pressureTimeline.shift(); 
+     } 
+
+     particles.forEach(p => { 
+         p.x += p.vx; 
+         p.y += p.vy; 
+
+         if (p.x - radius <= boxX) { p.x = boxX + radius; p.vx = -p.vx; } 
+         if (p.x + radius >= boxX + boxWidth) { p.x = boxX + boxWidth - radius; p.vx = -p.vx; } 
+         if (p.y - radius <= boxY) { p.y = boxY + radius; p.vy = -p.vy; } 
+         if (p.y + radius >= boxY + boxHeight) { p.y = boxY + boxHeight - radius; p.vy = -p.vy; } 
+     }); 
+ } 
+
+ function drawSimulation() { 
+     ctx.clearRect(0, 0, canvas.width, canvas.height); 
+
+     if (xTrapStrength > 0 || yTrapStrength > 0) {
+         ctx.save();
+         ctx.strokeStyle = 'rgba(245, 158, 11, 0.25)'; 
+         ctx.lineWidth = 1;
+         const spacing = 20; 
+         for (let x = boxX + spacing; x < boxX + boxWidth; x += spacing) {
+             for (let y = boxY + spacing; y < boxY + boxHeight; y += spacing) {
+                 const dx = x - centerX;
+                 const dy = y - centerY;
+                 const fx = -dx * xTrapStrength * 10.0; 
+                 const fy = -dy * yTrapStrength * 10.0;
+                 const mag = Math.sqrt(fx*fx + fy*fy);
+                 
+                 if (mag > 0.5) {
+                    const drawLen = Math.min(spacing * 0.8, mag * 0.5);
+                    const ux = (fx / mag) * drawLen;
+                    const uy = (fy / mag) * drawLen;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x + ux, y + uy);
+                    ctx.stroke();
+                    const angle = Math.atan2(uy, ux);
+                    ctx.beginPath();
+                    ctx.moveTo(x + ux, y + uy);
+                    ctx.lineTo(x + ux - 4 * Math.cos(angle - Math.PI/6), y + uy - 4 * Math.sin(angle - Math.PI/6));
+                    ctx.moveTo(x + ux, y + uy);
+                    ctx.lineTo(x + ux - 4 * Math.cos(angle + Math.PI/6), y + uy - 4 * Math.sin(angle + Math.PI/6));
+                    ctx.stroke();
+                 }
+             }
+         }
+         ctx.restore();
+         ctx.save(); 
+         ctx.globalCompositeOperation = 'screen'; 
+         let grad = ctx.createRadialGradient(centerX, centerY, 5, centerX, centerY, boxWidth / 1.2); 
+         grad.addColorStop(0, 'rgba(245, 158, 11, 0.15)'); 
+         grad.addColorStop(1, 'rgba(2, 6, 23, 0)'); 
+         ctx.fillStyle = grad; 
+         ctx.fillRect(boxX, boxY, boxWidth, boxHeight); 
+         ctx.restore(); 
+     } 
+
+     ctx.strokeStyle = '#475569'; 
+     ctx.lineWidth = 3; 
+     ctx.strokeRect(boxX, boxY, boxWidth, boxHeight); 
+     ctx.fillStyle = '#94a3b8'; 
+     ctx.font = '13px sans-serif'; 
+     ctx.fillText(`2D Workspace Area (${particles.length} e⁻)`, boxX, boxY - 12); 
+
+     particles.forEach(p => { 
+         if (interactionStrength > 0) { 
+             ctx.beginPath(); 
+             ctx.arc(p.x, p.y, radius * 3.0, 0, Math.PI * 2); 
+             ctx.fillStyle = 'rgba(168, 85, 247, 0.04)'; 
+             ctx.fill(); 
+             ctx.closePath(); 
+         } 
+         ctx.beginPath(); 
+         ctx.arc(p.x, p.y, radius, 0, Math.PI * 2); 
+         ctx.fillStyle = p.color; 
+         ctx.fill(); 
+         ctx.closePath(); 
+         ctx.fillStyle = '#ffffff'; 
+         ctx.font = 'bold 8px sans-serif'; 
+         ctx.textAlign = 'center'; 
+         ctx.textBaseline = 'middle'; 
+         ctx.fillText(p.spin === 'up' ? '↑' : '↓', p.x, p.y); 
+     }); 
+
+     ctx.textAlign = 'left'; 
+     ctx.textBaseline = 'alphabetic'; 
+     ctx.fillStyle = '#94a3b8'; 
+     ctx.font = '13px sans-serif'; 
+     ctx.fillText('Independent States Grid (nx vs ny)', gridX, gridY - 12); 
+
+     for (let x = 1; x <= 6; x++) { 
+         for (let y = 1; y <= 6; y++) { 
+             const cellX = gridX + (x - 1) * gridScale; 
+             const cellY = gridY + gridHeight - (y * gridScale);  
+             const targetState = states.find(s => s.nx === x && s.ny === y); 
+             if (targetState) { 
+                 const theoreticalProb = calcTheoreticalProbability(targetState.E); 
+                 if (temperature === 0) { 
+                     ctx.fillStyle = targetState.E < mu ? '#1e293b' : '#020617'; 
+                 } else { 
+                     ctx.fillStyle = `rgba(56, 189, 248, ${theoreticalProb * 0.15})`; 
+                 } 
+             } else { 
+                 ctx.fillStyle = '#020617'; 
+             } 
+             ctx.strokeStyle = '#334155'; 
+             ctx.lineWidth = 1; 
+             ctx.fillRect(cellX, cellY, gridScale, gridScale); 
+             ctx.strokeRect(cellX, cellY, gridScale, gridScale); 
+             if (targetState) { 
+                 ctx.fillStyle = '#475569'; 
+                 ctx.font = '9px monospace'; 
+                 ctx.fillText(`E=${targetState.E.toFixed(0)}`, cellX + 3, cellY + 11); 
+             } 
+         } 
+     } 
+
+     ctx.fillStyle = '#64748b'; 
+     ctx.font = '10px sans-serif'; 
+     ctx.fillText("nx →", gridX + gridWidth - 25, gridY + gridHeight + 14); 
+     ctx.fillText("ny ↑", gridX - 22, gridY + 14); 
+
+     particles.forEach(p => { 
+         const stateObj = states.find(s => s.id === p.stateId); 
+         if (!stateObj) return; 
+         const cellX = gridX + (stateObj.nx - 1) * gridScale; 
+         const cellY = gridY + gridHeight - (stateObj.ny * gridScale); 
+         const pX = p.spin === 'up' ? cellX + (gridScale * 0.28) : cellX + (gridScale * 0.72); 
+         const pY = cellY + (gridScale * 0.65); 
+         ctx.beginPath(); 
+         ctx.arc(pX, pY, radius - 0.5, 0, Math.PI * 2); 
+         ctx.fillStyle = p.color; 
+         ctx.fill(); 
+         ctx.closePath(); 
+         ctx.fillStyle = '#ffffff'; 
+         ctx.font = 'bold 7px sans-serif'; 
+         ctx.textAlign = 'center'; 
+         ctx.textBaseline = 'middle'; 
+         ctx.fillText(p.spin === 'up' ? '↑' : '↓', pX, pY); 
+     }); 
+     updateMathPanel(); 
+ } 
+
+ function drawGraph() { 
+     graphCtx.clearRect(0, 0, graphCanvas.width, graphCanvas.height); 
+     const paddingLeft = 55; 
+     const paddingRight = 20; 
+     const paddingTop = 15; 
+     const paddingBottom = 20; 
+     const plotWidth = graphCanvas.width - paddingLeft - paddingRight; 
+     const plotHeight = graphCanvas.height - paddingTop - paddingBottom; 
+     graphCtx.strokeStyle = '#1e293b'; 
+     graphCtx.lineWidth = 1; 
+     graphCtx.strokeRect(paddingLeft, paddingTop, plotWidth, plotHeight); 
+     graphCtx.fillStyle = '#64748b'; 
+     graphCtx.font = '10px sans-serif'; 
+     graphCtx.fillText("Timeline →", paddingLeft + plotWidth / 2 - 20, graphCanvas.height - 4); 
+     let currentMaxEnergy = 100; 
+     if (energyTimeline.length > 0) { 
+         let maxRecorded = Math.max(...energyTimeline); 
+         currentMaxEnergy = Math.max(100, maxRecorded * 1.15); 
+     } 
+     graphCtx.fillStyle = '#f43f5e'; 
+     graphCtx.font = '10px sans-serif'; 
+     graphCtx.fillText("E (eV)", 6, paddingTop + 8); 
+     graphCtx.fillStyle = '#38bdf8'; 
+     graphCtx.fillText("P (nN)", 6, graphCanvas.height - paddingBottom - 2); 
+     graphCtx.fillStyle = '#475569'; 
+     graphCtx.fillText(currentMaxEnergy.toFixed(0), paddingLeft - 28, paddingTop + 8); 
+     graphCtx.fillText("0", paddingLeft - 12, graphCanvas.height - paddingBottom + 2); 
+     if (energyTimeline.length < 2) return; 
+     graphCtx.strokeStyle = '#f43f5e'; 
+     graphCtx.lineWidth = 2; 
+     graphCtx.beginPath(); 
+     for (let i = 0; i < energyTimeline.length; i++) { 
+         const x = paddingLeft + (i / (graphHistoryMax - 1)) * plotWidth; 
+         const y = graphCanvas.height - paddingBottom - (energyTimeline[i] / currentMaxEnergy) * plotHeight; 
+         if (i === 0) graphCtx.moveTo(x, y); 
+         else graphCtx.lineTo(x, y); 
+     } 
+     graphCtx.stroke(); 
+     graphCtx.strokeStyle = '#38bdf8'; 
+     graphCtx.lineWidth = 1.5; 
+     graphCtx.setLineDash([3, 3]); 
+     graphCtx.beginPath(); 
+     for (let i = 0; i < pressureTimeline.length; i++) { 
+         const x = paddingLeft + (i / (graphHistoryMax - 1)) * plotWidth; 
+         const ratio = (pressureTimeline[i] / (currentMaxEnergy * 0.15)); 
+         const y = graphCanvas.height - paddingBottom - ratio * plotHeight; 
+         if (i === 0) graphCtx.moveTo(x, y); 
+         else graphCtx.lineTo(x, y); 
+     } 
+     graphCtx.stroke(); 
+     graphCtx.setLineDash([]); 
+ } 
+
+ function updateMathPanel() { 
+     document.getElementById('muDisplay').innerText = `Chemical Potential (μ): ${mu.toFixed(2)}`; 
+     const statsContainer = document.getElementById('statsContainer'); 
+     statsContainer.innerHTML = ''; 
+     const activeStates = states.filter(s => { 
+         const count = particles.filter(p => p.stateId === s.id).length; 
+         return count > 0 || (s.E <= mu + 25 && s.E >= mu - 25); 
+     }); 
+     activeStates.forEach(s => { 
+         const theoreticalProb = calcTheoreticalProbability(s.E); 
+         const expectedTotalOccupancy = 2 * theoreticalProb; 
+         const sum = (occupationHistory[s.id] || []).reduce((acc, val) => acc + val, 0); 
+         const empiricalAverageOccupancy = occupationHistory[s.id] && occupationHistory[s.id].length ? (sum / occupationHistory[s.id].length) : 0; 
+         const row = document.createElement('div'); 
+         row.className = 'data-row'; 
+         row.innerHTML = ` 
+             <span style="color:#38bdf8; font-size:0.8rem;">nx=${s.nx},ny=${s.ny} (E=${s.E.toFixed(1)}):</span> 
+             <span>Math: ${expectedTotalOccupancy.toFixed(1)}</span> 
+             <span style="color:#a855f7">Live: ${empiricalAverageOccupancy.toFixed(1)}</span> 
+         `; 
+         statsContainer.appendChild(row); 
+     }); 
+ } 
+
+ document.getElementById('sldParticles').addEventListener('input', (e) => { 
+     targetParticleCount = parseInt(e.target.value); 
+     document.getElementById('txtParticles').innerText = targetParticleCount; 
+     recalculateChemicalPotential(); 
+     syncParticleCount();  
+ }); 
+
+ document.getElementById('sldTemp').addEventListener('input', (e) => { 
+     temperature = parseFloat(e.target.value); 
+     document.getElementById('txtTemp').innerText = temperature === 0 ? '0 K' : `${(temperature * 75).toFixed(0)} K`; 
+     particles.forEach(p => { 
+         const boundState = states.find(s => s.id === p.stateId); 
+         const newVel = getRandomVelocity(boundState ? boundState.E : 10); 
+         p.vx = newVel.x; p.vy = newVel.y; 
+     }); 
+     recalculateChemicalPotential(); 
+     if (temperature === 0) syncParticleCount();  
+ }); 
+
+ document.getElementById('sldInteract').addEventListener('input', (e) => { 
+     interactionStrength = parseFloat(e.target.value); 
+     document.getElementById('txtInteract').innerText = interactionStrength === 0 ? 'Off' : interactionStrength.toFixed(1); 
+ }); 
+
+ document.getElementById('sldXTrap').addEventListener('input', (e) => { 
+     xTrapStrength = parseFloat(e.target.value); 
+     document.getElementById('txtXTrap').innerText = xTrapStrength.toFixed(2); 
+     updateEnergyLevels(); 
+     if (temperature === 0) syncParticleCount(); 
+ }); 
+
+ document.getElementById('sldYTrap').addEventListener('input', (e) => { 
+     yTrapStrength = parseFloat(e.target.value); 
+     document.getElementById('txtYTrap').innerText = yTrapStrength.toFixed(2); 
+     updateEnergyLevels(); 
+     if (temperature === 0) syncParticleCount(); 
+ }); 
+
+ updateEnergyLevels(); 
+ syncParticleCount(); 
+
+ function loop() { 
+     update(); 
+     drawSimulation(); 
+     drawGraph(); 
+     requestAnimationFrame(loop); 
+ } 
+ loop(); 
+ </script> 
+
+ </body> 
+ </html>
